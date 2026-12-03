@@ -1,0 +1,8 @@
+{
+  "REGISTERED": "User registered successfully.",
+  "LOGGED_IN": "User logged in successfully.",
+  "LOGGED_OUT": "User logged out successfully.",
+  "TOKEN_REFRESHED": "Token refreshed successfully.",
+  "RESET_REQUESTED": "If the details match a director account, a reset link has been sent.",
+  "PASSWORD_UPDATED": "Password updated. Please log in."
+}

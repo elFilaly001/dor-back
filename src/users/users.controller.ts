@@ -8,11 +8,16 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Throttle } from '@nestjs/throttler';
 import { UsersService } from './users.service';
 import { AuthService } from '../auth/auth.service';
+import { AuthGuard } from '../auth/auth.guard';
 import { RegisterUserAndBusinessDto } from './DTO/Register.dto';
 import { LoginUserDto } from './DTO/Login.dto';
-import { AuthGuard } from '../auth/auth.guard';
+import {
+  RequestForgotPasswordDto,
+  ResetPasswordDto,
+} from './DTO/ForgotPassword.dto';
 
 @Controller('Auth')
 export class UsersController {
@@ -21,11 +26,13 @@ export class UsersController {
     private readonly authService: AuthService,
   ) {}
 
+  @Throttle({ default: { limit: 5, ttl: 60 * 60 * 1000 } }) // 5 per hour
   @Post('Register')
   registerUser(@Body() dto: RegisterUserAndBusinessDto) {
     return this.usersService.RegisterUser(dto);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60 * 1000 } }) // 5 per minute
   @Post('Login')
   async loginUser(
     @Body() dto: LoginUserDto,
@@ -46,25 +53,25 @@ export class UsersController {
     const refreshToken = request.cookies?.refreshToken;
 
     if (!refreshToken) {
-      throw new UnauthorizedException('Refresh token is missing');
+      throw new UnauthorizedException('Invalid or expired session');
     }
 
-    const payload = this.authService.verifyRefreshToken(refreshToken);
+   
+    let payload: { sub: string };
+    try {
+      payload = this.authService.verifyRefreshToken(refreshToken);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired session');
+    }
 
     const result = await this.usersService.refreshToken(
       payload.sub,
       refreshToken,
     );
 
-    response.cookie('accessToken', result.accessToken, {
-      httpOnly: true,
-      secure: process.env.APP_FAZE === 'PROD',
-      sameSite: 'strict',
-      path: '/',
-      maxAge: 15 * 60 * 1000,
-    });
+    await this.authService.SetAccessTokenCookie(response, result.accessToken);
 
-    return result;
+    return { message: result.message };
   }
 
   @UseGuards(AuthGuard)
@@ -76,11 +83,23 @@ export class UsersController {
     const userId = (request as Request & { user?: { sub?: string } }).user?.sub;
 
     if (!userId) {
-      throw new Error('User ID not found in request');
+      throw new UnauthorizedException();
     }
 
     await this.usersService.logoutUser(userId);
     const message = this.authService.clearAuthCookies(response);
     return { message };
+  }
+
+  @Throttle({ default: { limit: 3, ttl: 60 * 60 * 1000 } }) // 3 per hour
+  @Post('forgot-password')
+  forgotPassword(@Body() dto: RequestForgotPasswordDto) {
+    return this.usersService.SendforgotPassword(dto);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 15 * 60 * 1000 } }) // 5 per 15 minutes
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.usersService.resetPassword(dto);
   }
 }

@@ -1,0 +1,14 @@
+{
+  "INVALID_CREDENTIALS": "Invalid email or password.",
+  "EMAIL_ALREADY_USED": "This email is already in use.",
+  "ACTIVE_SESSION": "A session is already active. Please log out first.",
+  "SESSION_EXPIRED": "Invalid or expired session.",
+  "RESET_LINK_INVALID": "Invalid or expired link.",
+  "UNAUTHORIZED": "You must be logged in to continue.",
+  "FORBIDDEN": "You do not have access to this resource.",
+  "NOT_FOUND": "Resource not found.",
+  "TOO_MANY_REQUESTS": "Too many attempts. Please try again later.",
+  "VALIDATION_ERROR": "The data you sent is not valid.",
+  "BAD_REQUEST": "Invalid request.",
+  "INTERNAL": "Something went wrong. Please try again later."
+}

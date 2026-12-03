@@ -40,6 +40,14 @@ export class AuthService {
     });
   }
 
+  SetAccessTokenCookie(response: Response, accessToken: string): void {
+    response.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: process.env.APP_FAZE === 'PROD',
+      sameSite: 'strict',
+    });
+  }
+
   clearAuthCookies(response: Response): string {
     response.clearCookie('accessToken', {
       httpOnly: true,

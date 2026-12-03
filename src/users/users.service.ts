@@ -1,22 +1,66 @@
-import { Injectable, ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  UnauthorizedException,
+  Logger,
+} from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
+import { MailService } from '../mail/mail.service';
 import { RegisterUserAndBusinessDto } from './DTO/Register.dto';
 import { LoginUserDto } from './DTO/Login.dto';
-import * as argon2 from 'argon2'; 
+import {
+  RequestForgotPasswordDto,
+  ResetPasswordDto,
+} from './DTO/ForgotPassword.dto';
+import { encodeResetToken, decodeResetToken } from './utils/reset-token.util';
+import { I18nContext,I18nService } from 'nestjs-i18n';
 
+const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const RESET_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 
 @Injectable()
 export class UsersService {
+  // Used so a login for an unknown email still pays the cost of one argon2 check.
   private readonly dummyHash = argon2.hash('not-a-real-password');
+  private readonly logger = new Logger(UsersService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
+    private readonly mailService: MailService,
+    private readonly i18n: I18nService,
   ) {}
 
+
+  private message(key: string): string {
+    return this.i18n.t(`messages.${key}`, {
+      lang: I18nContext.current()?.lang,
+    }) as string;
+  }
+
+  private error(key: string): string {
+    return this.i18n.t(`errors.${key}`, {
+      lang: I18nContext.current()?.lang,
+    }) as string;
+  }
+
+
+  private emails(key: string): string {
+    return this.i18n.t(`emails.${key}`, {
+      lang: I18nContext.current()?.lang,
+    }) as string;
+  }
+
+
+
+  // ───────────────────────── Register ─────────────────────────
+
   async RegisterUser(data: RegisterUserAndBusinessDto) {
+    const email = data.user.email.trim().toLowerCase();
     const hashedPassword = await argon2.hash(data.user.password);
 
     try {
@@ -34,9 +78,9 @@ export class UsersService {
           data: {
             businessId: business.id,
             fullName: data.user.fullName,
-            email: data.user.email,
+            email,
             passwordHash: hashedPassword,
-            role: 'DIR',
+            role: 'DIR', 
           },
           select: {
             id: true,
@@ -51,55 +95,79 @@ export class UsersService {
       });
 
       return {
-        message: 'User registered successfully',
+        message: this.message('REGISTERED'),
         business: result.business,
         user: result.user,
       };
     } catch (error: any) {
       if (error?.code === 'P2002') {
-        throw new ConflictException('Email already used');
+        throw new ConflictException(this.error('EMAIL_ALREADY_USED'));
       }
       throw error;
     }
   }
 
+  // ───────────────────────── Login ─────────────────────────
+
   async loginUser(dto: LoginUserDto) {
+    const email = dto.email.trim().toLowerCase();
+
     const existingUser = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+      where: { email },
       include: { business: true },
     });
 
+    // Always run one argon2 check, even for unknown emails (similar response time).
     const hashToCheck = existingUser?.passwordHash ?? (await this.dummyHash);
     const isPasswordValid = await argon2.verify(hashToCheck, dto.password);
 
-    if (!existingUser || !isPasswordValid && existingUser.isActive && !existingUser.deletedAt) {
-      throw new UnauthorizedException('Invalid credentials'); // 401, not 400 (#4)
-    }
-    
-    const userHasActiveToken = await this.prisma.refreshToken.findFirst({
-      where: { userId: existingUser.id, expiresAt: { gt: new Date() } },
-    });
-    if (userHasActiveToken) {
-      throw new ConflictException('User already has an active session. Please log out first.');
+    if (
+      !existingUser ||
+      !isPasswordValid ||
+      !existingUser.isActive ||
+      existingUser.deletedAt
+    ) {
+      throw new UnauthorizedException(this.error('INVALID_CREDENTIALS'));
     }
 
-    const payload = { sub: existingUser.id, email: existingUser.email, role: existingUser.role };
+    const payload = {
+      sub: existingUser.id,
+      email: existingUser.email,
+      role: existingUser.role,
+    };
     const accessToken = this.authService.createAccessToken(payload);
     const refreshToken = this.authService.createRefreshToken(payload);
 
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 7);
+    // Slow work is done before the transaction, so the transaction stays short.
+    const tokenHash = await argon2.hash(refreshToken);
+    const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
 
-    await this.prisma.refreshToken.create({
-      data: {
-        userId: existingUser.id,
-        tokenHash: await argon2.hash(refreshToken),
-        expiresAt,
-      },
-    });
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // An expired row must not block a new login.
+        await tx.refreshToken.deleteMany({
+          where: { userId: existingUser.id, expiresAt: { lte: new Date() } },
+        });
+
+        // One device per user: an active row means an active session.
+        const active = await tx.refreshToken.findFirst({
+          where: { userId: existingUser.id },
+        });
+        if (active) throw new ConflictException(this.error('ACTIVE_SESSION'));
+
+        await tx.refreshToken.create({
+          data: { userId: existingUser.id, tokenHash, expiresAt },
+        });
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        throw new ConflictException(this.error('ACTIVE_SESSION'));
+      }
+      throw error;
+    }
 
     return {
-      message: 'User logged in successfully',
+      message: this.message('LOGGED_IN'),
       accessToken,
       refreshToken,
       user: {
@@ -112,78 +180,149 @@ export class UsersService {
     };
   }
 
+  // ───────────────────────── Refresh ─────────────────────────
+
   async refreshToken(userId: string, refreshToken: string) {
-    if (!refreshToken) {
-      throw new UnauthorizedException('Refresh token is missing');
-    }
+    const invalid = () => new UnauthorizedException(this.error('INVALID_SESSION'));
+
+    if (!refreshToken) throw invalid();
 
     const existingToken = await this.prisma.refreshToken.findFirst({
-      where: {
-        userId,
-        expiresAt: { gt: new Date() },
-        revokedAt: null,
-      },
+      where: { userId, expiresAt: { gt: new Date() } },
+      include: { user: true },
     });
 
-    if (!existingToken) {
-      throw new UnauthorizedException('Refresh token is invalid or expired');
-    }
+    if (!existingToken) throw invalid();
 
-    let isTokenValid = false;
+    const isTokenValid = await argon2
+      .verify(existingToken.tokenHash, refreshToken)
+      .catch(() => false);
 
-    try {
-      isTokenValid = await argon2.verify(
-        existingToken.tokenHash,
-        refreshToken,
-      );
-    } catch {
-      isTokenValid = false;
-    }
+    const user = existingToken.user;
 
-    if (!isTokenValid) {
-      throw new UnauthorizedException('Refresh token is invalid');
-    }
+    if (!isTokenValid || !user.isActive || user.deletedAt) throw invalid();
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      include: { business: true },
-    });
-
-    if (!user || !user.isActive || user.deletedAt) {
-      throw new UnauthorizedException('User account is unavailable');
-    }
-
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    };
+    const payload = { sub: user.id, email: user.email, role: user.role };
 
     return {
-      message: 'Token refreshed successfully',
+      message: this.message('TOKEN_REFRESHED'),
       accessToken: this.authService.createAccessToken(payload),
-      user: {
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-      },
-      business: user.business,
     };
   }
 
-  async logoutUser(userId: string) {
-    await this.prisma.refreshToken.updateMany({
-      where: {
-        userId,
-        revokedAt: null,
-      },
-      data: {
-        expiresAt: new Date(),
-      },
-    });
+  // ───────────────────────── Logout ─────────────────────────
 
-    return { message: 'User logged out successfully' };
+  async logoutUser(userId: string) {
+    await this.prisma.refreshToken.deleteMany({ where: { userId } });
+    return { message: this.message('LOGGED_OUT') };
   }
 
+  // ───────────────────────── Forgot password ─────────────────────────
+
+  async SendforgotPassword(data: RequestForgotPasswordDto) {
+    const generic = {
+      message:this.message('RESET_REQUESTED'),
+    };
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        email: data.email.trim().toLowerCase(),
+        role: 'DIR',
+        isActive: true,
+        deletedAt: null,
+        business: {
+          is: {
+            name: data.BusinessName,
+            phone: data.Businessphone,
+          },
+        },
+      },
+      select: { id: true, email: true },
+    });
+
+    if (!user) return generic;
+
+    void this.issueResetLink(user).catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Password reset email failed: ${message}`);
+    });
+
+    return generic;
+  }
+
+  private async issueResetLink(user: { id: string; email: string }) {
+    const secret = randomBytes(32).toString('base64url');
+    const tokenHash = await argon2.hash(secret);
+    const expiresAt = new Date(Date.now() + RESET_TTL_MS);
+
+    await this.prisma.$transaction(
+      async (tx) => {
+        const row = await tx.passwordResetToken.upsert({
+          where: { userId: user.id },
+          create: { userId: user.id, tokenHash, expiresAt },
+          update: { tokenHash, expiresAt, createdAt: new Date() },
+        });
+
+        const token = encodeResetToken(row.id, secret);
+
+        await this.mailService.sendTemplatedMail(
+          user.email,
+          this.emails('resetSubject'),
+          this.emails('resetTitle'),
+          this.emails('resetBody'),
+          token,
+        );
+      },
+      { maxWait: 5000, timeout: 20000 },
+    );
+  }
+
+  // ───────────────────────── Reset password ─────────────────────────
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const invalid = () => new UnauthorizedException('Invalid or expired link');
+
+    const parsed = decodeResetToken(dto.token);
+    if (!parsed) throw invalid();
+
+    const row = await this.prisma.passwordResetToken.findUnique({
+      where: { id: parsed.id },
+      include: { user: true },
+    });
+
+    if (!row || row.expiresAt < new Date()) throw invalid();
+
+    const secretMatches = await argon2
+      .verify(row.tokenHash, parsed.secret)
+      .catch(() => false);
+
+    if (
+      !secretMatches ||
+      !row.user.isActive ||
+      row.user.deletedAt ||
+      row.user.role !== 'DIR'
+    ) {
+      throw invalid();
+    }
+
+    const newHash = await argon2.hash(dto.newPassword);
+
+    await this.prisma.$transaction(async (tx) => {
+      // Single use: only one request can delete the row.
+      const { count } = await tx.passwordResetToken.deleteMany({
+        where: { id: row.id },
+      });
+      if (count === 0) throw invalid();
+
+      await tx.user.update({
+        where: { id: row.userId },
+        data: { passwordHash: newHash },
+      });
+
+      // Close every session of this user.
+      await tx.refreshToken.deleteMany({ where: { userId: row.userId } });
+    });
+
+    return { message: 'Password updated. Please log in.' };
+  }
 }

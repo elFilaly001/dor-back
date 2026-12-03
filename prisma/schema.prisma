@@ -66,21 +66,20 @@ model User {
   business       Business       @relation(fields: [businessId], references: [id])
   refreshTokens  RefreshToken[]
   handledTickets Ticket[]
+  passwordResetToken PasswordResetToken?
 
   @@index([businessId])
 }
 
 model RefreshToken {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String    @db.Uuid
-  tokenHash String    @unique // never store the raw token
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @unique @db.Uuid
+  tokenHash String
   expiresAt DateTime
-  revokedAt DateTime? // null = still valid
-  createdAt DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
   @@index([expiresAt]) // for the cleanup job
 }
 
@@ -153,4 +152,14 @@ model Ticket {
   @@index([queueDayId, status, joinedAt]) // next ticket, position, people waiting
   @@index([customerTokenHash])
   @@index([handledById])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @unique @db.Uuid
+  tokenHash String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

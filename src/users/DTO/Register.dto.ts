@@ -1,10 +1,8 @@
 import { isJsonNull } from '@prisma/client/runtime/client';
 import {
   IsEmail,
-  IsEnum,
   IsObject,
   IsString,
-  IsUUID,
   MinLength,
 } from 'class-validator';
 
