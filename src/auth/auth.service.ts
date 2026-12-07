@@ -35,7 +35,7 @@ export class AuthService {
 
     response.cookie('refreshToken', refreshToken, {
       ...base,
-      path: '/Auth',
+      path: '/',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
@@ -48,7 +48,7 @@ export class AuthService {
     });
   }
 
-  clearAuthCookies(response: Response): string {
+  clearAuthCookies(response: Response): void {
     response.clearCookie('accessToken', {
       httpOnly: true,
       secure: process.env.APP_FAZE === 'PROD',
@@ -60,10 +60,8 @@ export class AuthService {
       httpOnly: true,
       secure: process.env.APP_FAZE === 'PROD',
       sameSite: 'strict',
-      path: '/Auth',
+      path: '/',
     });
-
-    return "cookies cleared";
 
   }
 
