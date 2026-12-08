@@ -6,6 +6,7 @@ import {
   Req,
   UseGuards,
   UnauthorizedException,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
@@ -18,6 +19,7 @@ import {
   RequestForgotPasswordDto,
   ResetPasswordDto,
 } from './DTO/ForgotPassword.dto';
+import { RegisterInterceptor } from './interceptors/register/register.interceptor';
 
 @Controller('Auth')
 export class UsersController {
@@ -28,6 +30,7 @@ export class UsersController {
 
   @Throttle({ default: { limit: 5, ttl: 60 * 60 * 1000 } }) // 5 per hour
   @Post('Register')
+  @UseInterceptors(RegisterInterceptor)
   registerUser(@Body() dto: RegisterUserAndBusinessDto) {
     return this.usersService.RegisterUser(dto);
   }
@@ -56,7 +59,6 @@ export class UsersController {
       throw new UnauthorizedException('Invalid or expired session');
     }
 
-   
     let payload: { sub: string };
     try {
       payload = this.authService.verifyRefreshToken(refreshToken);

@@ -285,10 +285,12 @@ export class UsersService {
     const parsed = decodeResetToken(dto.token);
     if (!parsed) throw invalid();
 
+
     const row = await this.prisma.passwordResetToken.findUnique({
       where: { id: parsed.id },
       include: { user: true },
     });
+
 
     if (!row || row.expiresAt < new Date()) throw invalid();
 
@@ -304,6 +306,7 @@ export class UsersService {
     ) {
       throw invalid();
     }
+
 
     const newHash = await argon2.hash(dto.newPassword);
 
