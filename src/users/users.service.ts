@@ -132,7 +132,7 @@ export class UsersService {
 
     const payload = {
       sub: existingUser.id,
-      email: existingUser.email,
+      BusinessId: existingUser.businessId,
       role: existingUser.role,
     };
     const accessToken = this.authService.createAccessToken(payload);
@@ -144,12 +144,12 @@ export class UsersService {
 
     try {
       await this.prisma.$transaction(async (tx) => {
-        // An expired row must not block a new login.
+        
         await tx.refreshToken.deleteMany({
           where: { userId: existingUser.id, expiresAt: { lte: new Date() } },
         });
 
-        // One device per user: an active row means an active session.
+        
         const active = await tx.refreshToken.findFirst({
           where: { userId: existingUser.id },
         });
@@ -328,4 +328,33 @@ export class UsersService {
 
     return { message: 'Password updated. Please log in.' };
   }
+
+  async profile(userId: string) {
+    try {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        role: true,
+        business: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            phone: true,
+            openingHours: true,
+          },
+        },
+      },
+    });
+    return user;
+  }catch (error) {
+    throw new Error('Failed to fetch user profile');
+  }
+  }
+
+
+
 }

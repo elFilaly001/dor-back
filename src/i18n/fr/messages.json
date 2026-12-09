@@ -4,5 +4,6 @@
   "LOGGED_OUT": "Déconnexion réussie.",
   "TOKEN_REFRESHED": "Session renouvelée avec succès.",
   "RESET_REQUESTED": "Si les informations correspondent à un compte directeur, un lien de réinitialisation a été envoyé.",
-  "PASSWORD_UPDATED": "Mot de passe mis à jour. Veuillez vous connecter."
+  "PASSWORD_UPDATED": "Mot de passe mis à jour. Veuillez vous connecter.",
+  "USER_CREATED_SUCCESSFULLY": "Utilisateur créé avec succès."
 }

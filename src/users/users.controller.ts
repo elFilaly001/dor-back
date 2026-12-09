@@ -104,4 +104,18 @@ export class UsersController {
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.usersService.resetPassword(dto);
   }
+
+  @Post('me')
+  @UseGuards(AuthGuard)
+  async getProfile(@Req() request: Request) {
+    const userId = (request as Request & { user?: { sub?: string } }).user?.sub;
+
+    if (!userId) {
+      throw new UnauthorizedException();
+    }
+
+    return await this.usersService.profile(userId);
+
+
+  }
 }

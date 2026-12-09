@@ -10,5 +10,8 @@
   "TOO_MANY_REQUESTS": "Too many attempts. Please try again later.",
   "VALIDATION_ERROR": "The data you sent is not valid.",
   "BAD_REQUEST": "Invalid request.",
-  "INTERNAL": "Something went wrong. Please try again later."
+  "INTERNAL": "Something went wrong. Please try again later.",
+  "USER_ALREADY_EXISTS": "User already exists.",
+  "USER_NOT_FOUND": "User not found.",
+  "USER_CREATION_FAILED": "Failed to create user."
 }

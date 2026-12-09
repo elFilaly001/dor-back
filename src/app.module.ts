@@ -10,6 +10,8 @@ import { AuthService } from './auth/auth.service';
 import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { I18nModule, AcceptLanguageResolver, QueryResolver } from 'nestjs-i18n';
+import { DirectorsModule } from './directors/directors.module';
+import { EmployeesModule } from './employees/employees.module';
 import * as path from 'path';
 
 @Module({
@@ -37,6 +39,8 @@ import * as path from 'path';
     UsersModule,
     AuthModule,
     MailModule,
+    DirectorsModule,
+    EmployeesModule,
   ],
   controllers: [AppController],
   providers: [
