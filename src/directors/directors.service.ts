@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
+import * as argon2 from 'argon2';
 import {PrismaService} from '../prisma/prisma.service';
 import { I18nContext,I18nService } from 'nestjs-i18n';
-import { BusinessUsersDto , AddBusinessUserDto } from './DTO/BusinessUsers.dto';
+import { AddBusinessUserDto } from './DTO/BusinessUsers.dto';
 
 @Injectable()
 export class DirectorsService {
@@ -30,59 +31,56 @@ export class DirectorsService {
   }
 
 
-    async AddBusinessUser(data : AddBusinessUserDto) {
+    // businessId must come from the verified token, never from the request.
+    async AddBusinessUser(businessId: string, data: AddBusinessUserDto) {
 
-        const existingUser = await this.prisma.user.findUnique({
-            where: {
-                email: data.Email,
-            },
-        });
-
-        if (existingUser) {
-            throw new Error(this.error('USER_ALREADY_EXISTS'));
-        }
+        const email = data.Email.trim().toLowerCase();
+        const passwordHash = await argon2.hash(data.Password);
 
         try {
-
-        const newUser = await this.prisma.user.create({
-            data: {
-                fullName: data.Name,
-                phone: data.Phone,
-                email: data.Email,
-                passwordHash: data.Password,
-                role: 'EMP',
-                business: {
-                    connect: {
-                        id: data.BusinessId,
+            const newUser = await this.prisma.user.create({
+                data: {
+                    fullName: data.Name,
+                    phone: data.Phone,
+                    email,
+                    passwordHash,
+                    role: 'EMP',
+                    business: {
+                        connect: {
+                            id: businessId,
+                        },
                     },
                 },
-            },
-        });
+            });
 
-        return {
-            message: this.message('USER_CREATED_SUCCESSFULLY'),
-            userId: newUser.id,
-        };
-    }catch (error) {
-        throw new Error(this.error('USER_CREATION_FAILED'));
+            return {
+                message: this.message('USER_CREATED_SUCCESSFULLY'),
+                userId: newUser.id,
+            };
+        } catch (error: any) {
+            if (error?.code === 'P2002') {
+                throw new ConflictException(this.error('USER_ALREADY_EXISTS'));
+            }
+            throw error;
+        }
     }
-    }
 
 
-    async getAllBusinessUser(BusinessID: BusinessUsersDto) {
+    async getAllBusinessUser(businessId: string) {
 
-        const users = await this.prisma.user.findMany({
+        return this.prisma.user.findMany({
             where: {
-                businessId: BusinessID.BusinessId,
+                businessId,
                 role: 'EMP',
+                deletedAt: null,
             },
             select: {
                 id: true,
+                fullName: true,
                 email: true,
                 role: true,
                 createdAt: true,
             },
         });
-
     }
 }

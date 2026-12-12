@@ -12,7 +12,7 @@ import type { Request, Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { UsersService } from './users.service';
 import { AuthService } from '../auth/auth.service';
-import { AuthGuard } from '../auth/auth.guard';
+import { AuthGuard } from '../auth/guards/auth.guard';
 import { RegisterUserAndBusinessDto } from './DTO/Register.dto';
 import { LoginUserDto } from './DTO/Login.dto';
 import {

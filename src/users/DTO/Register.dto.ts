@@ -1,9 +1,12 @@
-import { isJsonNull } from '@prisma/client/runtime/client';
+import { Type } from 'class-transformer';
 import {
+  IsDefined,
   IsEmail,
   IsObject,
   IsString,
+  MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 
 export enum RegisterRole {
@@ -14,6 +17,7 @@ export enum RegisterRole {
 export class RegisterUserDto {
   @IsString()
   @MinLength(3)
+  @MaxLength(100)
   fullName: string;
 
   @IsEmail()
@@ -21,6 +25,7 @@ export class RegisterUserDto {
 
   @IsString()
   @MinLength(8)
+  @MaxLength(128)
   password: string;
 }
 
@@ -38,14 +43,17 @@ export type OpeningHours = Record<OpeningDay, string[]>;
 export class RegisterBusinessDto {
   @IsString()
   @MinLength(3)
+  @MaxLength(100)
   name: string;
 
   @IsString()
   @MinLength(3)
+  @MaxLength(200)
   address: string;
 
   @IsString()
   @MinLength(3)
+  @MaxLength(30)
   phone: string;
 
   @IsObject()
@@ -54,9 +62,15 @@ export class RegisterBusinessDto {
 
 
 export class RegisterUserAndBusinessDto {
+  @IsDefined()
   @IsObject()
+  @ValidateNested()
+  @Type(() => RegisterUserDto)
   user: RegisterUserDto;
 
+  @IsDefined()
   @IsObject()
+  @ValidateNested()
+  @Type(() => RegisterBusinessDto)
   business: RegisterBusinessDto;
 }

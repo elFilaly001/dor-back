@@ -1,19 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Response } from 'express';
+import type { TokenPayload } from './utils/token-payload';
 
 @Injectable()
 export class AuthService {
   constructor(private readonly jwtService: JwtService) {}
 
-  createAccessToken(payload: any): string {
+  createAccessToken(payload: TokenPayload): string {
     return this.jwtService.sign(payload, {
       secret: process.env.ACCESS_JWT_SECRET,
       expiresIn: '15m',
     });
   }
 
-  createRefreshToken(payload: any): string {
+  createRefreshToken(payload: TokenPayload): string {
     return this.jwtService.sign(payload, {
       secret: process.env.REFRESH_JWT_SECRET,
       expiresIn: '7d',

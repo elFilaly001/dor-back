@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
+import { toTokenPayload } from '../auth/utils/token-payload';
 import { MailService } from '../mail/mail.service';
 import { RegisterUserAndBusinessDto } from './DTO/Register.dto';
 import { LoginUserDto } from './DTO/Login.dto';
@@ -130,11 +131,7 @@ export class UsersService {
       throw new UnauthorizedException(this.error('INVALID_CREDENTIALS'));
     }
 
-    const payload = {
-      sub: existingUser.id,
-      BusinessId: existingUser.businessId,
-      role: existingUser.role,
-    };
+    const payload = toTokenPayload(existingUser);
     const accessToken = this.authService.createAccessToken(payload);
     const refreshToken = this.authService.createRefreshToken(payload);
 
@@ -202,11 +199,9 @@ export class UsersService {
 
     if (!isTokenValid || !user.isActive || user.deletedAt) throw invalid();
 
-    const payload = { sub: user.id, email: user.email, role: user.role };
-
     return {
       message: this.message('TOKEN_REFRESHED'),
-      accessToken: this.authService.createAccessToken(payload),
+      accessToken: this.authService.createAccessToken(toTokenPayload(user)),
     };
   }
 

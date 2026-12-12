@@ -1,25 +1,22 @@
-import { IsEmail, IsString } from 'class-validator';
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
-
-export class BusinessUsersDto {
+// No business id here: it always comes from the director's token.
+export class AddBusinessUserDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(100)
+  Name: string;
 
   @IsString()
-  BusinessId: string;
-}
+  @MinLength(3)
+  @MaxLength(30)
+  Phone: string;
 
-export class AddBusinessUserDto {
-    @IsString()
-    Name: string;
+  @IsEmail()
+  Email: string;
 
-    @IsString()
-    Phone: string;
-
-    @IsEmail()
-    Email: string;
-
-    @IsString()
-    Password: string;
-
-    @IsString()
-    BusinessId: string;
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  Password: string;
 }
