@@ -21,6 +21,7 @@ import { I18nContext,I18nService } from 'nestjs-i18n';
 
 const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const RESET_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const INVITE_TTL_MS = 30 * 60 * 1000; // 30 minutes, after that the director sets a password
 
 
 @Injectable()
@@ -237,18 +238,30 @@ export class UsersService {
 
     if (!user) return generic;
 
-    void this.issueResetLink(user).catch((err: unknown) => {
-      const message = err instanceof Error ? err.message : String(err);
-      this.logger.error(`Password reset email failed: ${message}`);
-    });
+    this.sendPasswordLink(user, 'reset');
 
     return generic;
   }
 
-  private async issueResetLink(user: { id: string; email: string }) {
+  // Sends a single-use link to choose a password, without making the caller wait.
+  // 'reset' is for forgot password, 'invite' for a newly created employee.
+  sendPasswordLink(
+    user: { id: string; email: string },
+    kind: 'reset' | 'invite',
+  ): void {
+    void this.issuePasswordLink(user, kind).catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Password ${kind} email failed: ${message}`);
+    });
+  }
+
+  private async issuePasswordLink(
+    user: { id: string; email: string },
+    kind: 'reset' | 'invite',
+  ) {
     const secret = randomBytes(32).toString('base64url');
     const tokenHash = await argon2.hash(secret);
-    const expiresAt = new Date(Date.now() + RESET_TTL_MS);
+    const expiresAt = new Date(Date.now() + (kind === 'invite' ? INVITE_TTL_MS : RESET_TTL_MS));
 
     await this.prisma.$transaction(
       async (tx) => {
@@ -260,13 +273,15 @@ export class UsersService {
 
         const token = encodeResetToken(row.id, secret);
 
-        await this.mailService.sendTemplatedMail(
-          user.email,
-          this.emails('resetSubject'),
-          this.emails('resetTitle'),
-          this.emails('resetBody'),
-          token,
-        );
+        await this.mailService.sendTemplatedMail(user.email, token, {
+          subject: this.emails(`${kind}Subject`),
+          title: this.emails(`${kind}Title`),
+          body: this.emails(`${kind}Body`),
+          button: this.emails(`${kind}Button`),
+          fallback: this.emails('resetFallback'),
+          textPrefix: this.emails(`${kind}TextPrefix`),
+          lang: I18nContext.current()?.lang,
+        });
       },
       { maxWait: 5000, timeout: 20000 },
     );
@@ -293,12 +308,9 @@ export class UsersService {
       .verify(row.tokenHash, parsed.secret)
       .catch(() => false);
 
-    if (
-      !secretMatches ||
-      !row.user.isActive ||
-      row.user.deletedAt ||
-      row.user.role !== 'DIR'
-    ) {
+    // No role check: only directors can request a reset, and employees only
+    // get a link when a director creates their account.
+    if (!secretMatches || !row.user.isActive || row.user.deletedAt) {
       throw invalid();
     }
 

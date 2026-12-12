@@ -5,5 +5,7 @@
   "TOKEN_REFRESHED": "تم تجديد الجلسة بنجاح.",
   "RESET_REQUESTED": "إذا كانت المعلومات مطابقة لحساب مدير، فقد تم إرسال رابط إعادة التعيين.",
   "PASSWORD_UPDATED": "تم تحديث كلمة المرور. يرجى تسجيل الدخول.",
-  "USER_CREATED_SUCCESSFULLY": "تم إنشاء المستخدم بنجاح."
+  "USER_CREATED_SUCCESSFULLY": "تم إنشاء المستخدم بنجاح.",
+  "USER_UPDATED_SUCCESSFULLY": "تم تحديث الموظف بنجاح.",
+  "USER_DELETED_SUCCESSFULLY": "تم حذف الموظف بنجاح."
 }

@@ -4,5 +4,10 @@
   "resetBody": "You requested a password reset. This link expires in 10 minutes. If you did not ask for it, ignore this email.",
   "resetButton": "Reset password",
   "resetFallback": "If the button does not work, copy this link into your browser:",
-  "resetTextPrefix": "Reset your password:"
+  "resetTextPrefix": "Reset your password:",
+  "inviteSubject": "You have a new account",
+  "inviteTitle": "Choose your password",
+  "inviteBody": "An account was created for you. Choose your own password to start. This link expires in 30 minutes. After that, ask your director to set a new password for you.",
+  "inviteButton": "Choose my password",
+  "inviteTextPrefix": "Choose your password:"
 }

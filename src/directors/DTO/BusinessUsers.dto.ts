@@ -1,22 +1,39 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { PartialType } from '@nestjs/mapped-types';
+import {
+  IsBoolean,
+  IsEmail,
+  IsString,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
 
 // No business id here: it always comes from the director's token.
 export class AddBusinessUserDto {
   @IsString()
   @MinLength(3)
   @MaxLength(100)
-  Name: string;
-
-  @IsString()
-  @MinLength(3)
-  @MaxLength(30)
-  Phone: string;
+  fullName: string;
 
   @IsEmail()
-  Email: string;
+  email: string;
 
   @IsString()
   @MinLength(8)
   @MaxLength(128)
-  Password: string;
+  password: string;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(30)
+  phone: string;
+}
+
+// Every field is optional, but null is still rejected.
+export class UpdateBusinessUserDto extends PartialType(AddBusinessUserDto, {
+  skipNullProperties: false,
+}) {
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  isActive?: boolean;
 }

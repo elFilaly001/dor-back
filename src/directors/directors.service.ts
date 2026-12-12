@@ -1,17 +1,41 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import * as argon2 from 'argon2';
-import {PrismaService} from '../prisma/prisma.service';
-import { I18nContext,I18nService } from 'nestjs-i18n';
-import { AddBusinessUserDto } from './DTO/BusinessUsers.dto';
+import { I18nContext, I18nService } from 'nestjs-i18n';
+import { PrismaService } from '../prisma/prisma.service';
+import { UsersService } from '../users/users.service';
+import {
+  AddBusinessUserDto,
+  UpdateBusinessUserDto,
+} from './DTO/BusinessUsers.dto';
+
+// What the API returns about an employee. Never the password hash.
+const EMPLOYEE_FIELDS = {
+  id: true,
+  fullName: true,
+  email: true,
+  phone: true,
+  isActive: true,
+  createdAt: true,
+} as const;
+
+// Every query goes through this: one business, employees only, not deleted.
+// businessId must come from the verified token, never from the request.
+const employeeOf = (businessId: string) =>
+  ({ businessId, role: 'EMP', deletedAt: null }) as const;
 
 @Injectable()
 export class DirectorsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly i18n: I18nService,
+    private readonly usersService: UsersService,
+  ) {}
 
-    constructor( private readonly prisma: PrismaService,
-                 private readonly i18n: I18nService) {}
-
-
-    private message(key: string): string {
+  private message(key: string): string {
     return this.i18n.t(`messages.${key}`, {
       lang: I18nContext.current()?.lang,
     }) as string;
@@ -23,64 +47,120 @@ export class DirectorsService {
     }) as string;
   }
 
-
-  private emails(key: string): string {
-    return this.i18n.t(`emails.${key}`, {
-      lang: I18nContext.current()?.lang,
-    }) as string;
+  // Turns Prisma errors into HTTP errors.
+  private toHttpError(error: any): unknown {
+    if (error?.code === 'P2002') {
+      return new ConflictException(this.error('USER_ALREADY_EXISTS'));
+    }
+    if (error?.code === 'P2025') {
+      return new NotFoundException(this.error('USER_NOT_FOUND'));
+    }
+    return error;
   }
 
+  async AddBusinessUser(businessId: string, data: AddBusinessUserDto) {
+    const passwordHash = await argon2.hash(data.password);
 
-    // businessId must come from the verified token, never from the request.
-    async AddBusinessUser(businessId: string, data: AddBusinessUserDto) {
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          businessId,
+          fullName: data.fullName,
+          email: data.email.trim().toLowerCase(),
+          phone: data.phone,
+          passwordHash,
+          role: 'EMP',
+        },
+        select: EMPLOYEE_FIELDS,
+      });
 
-        const email = data.Email.trim().toLowerCase();
-        const passwordHash = await argon2.hash(data.Password);
+      // The director knows the first password, so the employee gets a link
+      // to choose their own.
+      this.usersService.sendPasswordLink(user, 'invite');
 
-        try {
-            const newUser = await this.prisma.user.create({
-                data: {
-                    fullName: data.Name,
-                    phone: data.Phone,
-                    email,
-                    passwordHash,
-                    role: 'EMP',
-                    business: {
-                        connect: {
-                            id: businessId,
-                        },
-                    },
-                },
-            });
-
-            return {
-                message: this.message('USER_CREATED_SUCCESSFULLY'),
-                userId: newUser.id,
-            };
-        } catch (error: any) {
-            if (error?.code === 'P2002') {
-                throw new ConflictException(this.error('USER_ALREADY_EXISTS'));
-            }
-            throw error;
-        }
+      return { message: this.message('USER_CREATED_SUCCESSFULLY'), user };
+    } catch (error) {
+      throw this.toHttpError(error);
     }
+  }
 
+  getAllBusinessUser(businessId: string) {
+    return this.prisma.user.findMany({
+      where: employeeOf(businessId),
+      select: EMPLOYEE_FIELDS,
+      orderBy: { createdAt: 'asc' },
+    });
+  }
 
-    async getAllBusinessUser(businessId: string) {
+  async getBusinessUser(businessId: string, id: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id, ...employeeOf(businessId) },
+      select: EMPLOYEE_FIELDS,
+    });
 
-        return this.prisma.user.findMany({
-            where: {
-                businessId,
-                role: 'EMP',
-                deletedAt: null,
-            },
-            select: {
-                id: true,
-                fullName: true,
-                email: true,
-                role: true,
-                createdAt: true,
-            },
+    // Same answer for "does not exist" and "belongs to another business".
+    if (!user) throw new NotFoundException(this.error('USER_NOT_FOUND'));
+    return user;
+  }
+
+  async updateBusinessUser(
+    businessId: string,
+    id: string,
+    data: UpdateBusinessUserDto,
+  ) {
+    const passwordHash = data.password
+      ? await argon2.hash(data.password)
+      : undefined;
+
+    try {
+      const user = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.user.update({
+          where: { id, ...employeeOf(businessId) },
+          data: {
+            fullName: data.fullName,
+            email: data.email?.trim().toLowerCase(),
+            phone: data.phone,
+            isActive: data.isActive,
+            passwordHash,
+          },
+          select: EMPLOYEE_FIELDS,
         });
+
+        // A link already sent must not survive a change of address or password,
+        // or a deactivation.
+        if (data.email || passwordHash || data.isActive === false) {
+          await tx.passwordResetToken.deleteMany({ where: { userId: id } });
+        }
+
+        // A new password or a deactivation closes the employee's session.
+        if (passwordHash || data.isActive === false) {
+          await tx.refreshToken.deleteMany({ where: { userId: id } });
+        }
+
+        return updated;
+      });
+
+      return { message: this.message('USER_UPDATED_SUCCESSFULLY'), user };
+    } catch (error) {
+      throw this.toHttpError(error);
     }
+  }
+
+  // Soft delete: the row stays, because tickets point to it.
+  async deleteBusinessUser(businessId: string, id: string) {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id, ...employeeOf(businessId) },
+          data: { deletedAt: new Date(), isActive: false },
+        });
+        await tx.refreshToken.deleteMany({ where: { userId: id } });
+        await tx.passwordResetToken.deleteMany({ where: { userId: id } });
+      });
+
+      return { message: this.message('USER_DELETED_SUCCESSFULLY') };
+    } catch (error) {
+      throw this.toHttpError(error);
+    }
+  }
 }

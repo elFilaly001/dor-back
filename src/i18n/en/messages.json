@@ -5,5 +5,7 @@
   "TOKEN_REFRESHED": "Token refreshed successfully.",
   "RESET_REQUESTED": "If the details match a director account, a reset link has been sent.",
   "PASSWORD_UPDATED": "Password updated. Please log in.",
-  "USER_CREATED_SUCCESSFULLY": "User created successfully."
+  "USER_CREATED_SUCCESSFULLY": "User created successfully.",
+  "USER_UPDATED_SUCCESSFULLY": "Employee updated successfully.",
+  "USER_DELETED_SUCCESSFULLY": "Employee deleted successfully."
 }
