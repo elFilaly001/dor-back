@@ -4,8 +4,14 @@ import { translate } from './translate';
 
 // Rules that have a sentence in i18n/*/validation.json.
 const RULES = new Set([
-  'isDefined', 'isObject', 'isString', 'isBoolean', 'isEmail',
-  'minLength', 'maxLength', 'whitelistValidation',
+  'isDefined',
+  'isObject',
+  'isString',
+  'isBoolean',
+  'isEmail',
+  'minLength',
+  'maxLength',
+  'whitelistValidation',
 ]);
 
 // The name people see, from "fields" in validation.json. The full path wins

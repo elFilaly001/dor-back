@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { UsersModule } from '../users/users.module';
-import { DirectorsService } from './directors.service';
+import { AuthModule } from '../auth/auth.module';
+import { DirectorsService } from './services/directors.service';
 import { DirectorsController } from './directors.controller';
 
 @Module({
-  imports: [UsersModule],
+  imports: [AuthModule],
   controllers: [DirectorsController],
   providers: [DirectorsService],
 })

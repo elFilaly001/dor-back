@@ -2,7 +2,10 @@
 // Unlike the IP throttle, changing address does not get around it.
 // Kept in memory: a restart resets it, and each instance counts on its own.
 export class AttemptLimiter {
-  private readonly entries = new Map<string, { count: number; resetAt: number }>();
+  private readonly entries = new Map<
+    string,
+    { count: number; resetAt: number }
+  >();
 
   constructor(
     private readonly max: number,

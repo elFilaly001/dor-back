@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import type { UserRole } from '../../generated/prisma/enums';
 
 // What every access and refresh token carries. Login and refresh both build it
@@ -7,6 +8,9 @@ export type TokenPayload = {
   businessId: string;
   role: UserRole;
 };
+
+// A request that AuthGuard has let through.
+export type AuthRequest = Request & { user: TokenPayload };
 
 export function toTokenPayload(user: {
   id: string;

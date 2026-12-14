@@ -14,7 +14,7 @@ async function bootstrap() {
   app.set('trust proxy', process.env.TRUST_PROXY ?? 'loopback');
 
   app.use(cookieParser());
-  app.enableCors({ origin: process.env.FRONTEND_URL, credentials: true })
+  app.enableCors({ origin: process.env.FRONTEND_URL, credentials: true });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -25,4 +25,4 @@ async function bootstrap() {
   );
   await app.listen(process.env.PORT ?? 3000);
 }
-bootstrap();
+void bootstrap();

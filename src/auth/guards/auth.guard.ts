@@ -4,15 +4,13 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Observable } from 'rxjs';
-import { isTokenPayload } from '../utils/token-payload';
+import { TokenService } from '../services/token.service';
 import { translate } from '../../common/translate';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(private readonly tokens: TokenService) {}
 
   canActivate(
     context: ExecutionContext,
@@ -26,17 +24,9 @@ export class AuthGuard implements CanActivate {
     }
 
     try {
-      const payload = this.jwtService.verify(accessToken, {
-        secret: process.env.ACCESS_JWT_SECRET,
-      });
-
-      if (!isTokenPayload(payload)) {
-        throw new UnauthorizedException();
-      }
-
-      request.user = payload;
+      request.user = this.tokens.verifyAccessToken(accessToken);
       return true;
-    } catch (error) {
+    } catch {
       throw new UnauthorizedException(translate('errors.SESSION_EXPIRED'));
     }
   }

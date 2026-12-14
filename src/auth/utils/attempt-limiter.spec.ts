@@ -4,7 +4,11 @@ describe('AttemptLimiter', () => {
   it('refuses after the maximum, per key', () => {
     const limiter = new AttemptLimiter(2, 1000);
 
-    expect([limiter.hit('a', 0), limiter.hit('a', 0), limiter.hit('a', 0)]).toEqual([true, true, false]);
+    expect([
+      limiter.hit('a', 0),
+      limiter.hit('a', 0),
+      limiter.hit('a', 0),
+    ]).toEqual([true, true, false]);
     expect(limiter.hit('b', 0)).toBe(true);
   });
 

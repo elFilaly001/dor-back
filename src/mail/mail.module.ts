@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { MailService } from './mail.service';
+import { MailService } from './services/mail.service';
 
 @Module({
   exports: [MailService],
-  providers: [MailService]
+  providers: [MailService],
 })
 export class MailModule {}
