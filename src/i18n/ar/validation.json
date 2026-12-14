@@ -1,0 +1,32 @@
+{
+  "isDefined": "{field}: هذا الحقل مطلوب.",
+  "isObject": "{field}: يجب أن يكون كائنًا.",
+  "isString": "{field}: يجب أن يكون نصًا.",
+  "isBoolean": "{field}: يجب أن تكون القيمة صحيحة أو خاطئة.",
+  "isEmail": "{field}: عنوان غير صالح.",
+  "minLength": "{field}: الحد الأدنى لعدد الأحرف هو {limit}.",
+  "maxLength": "{field}: الحد الأقصى لعدد الأحرف هو {limit}.",
+  "whitelistValidation": "{field}: هذا الحقل غير مسموح به.",
+  "invalid": "{field}: قيمة غير صالحة.",
+  "fields": {
+    "user": "معلومات الحساب",
+    "business": "معلومات النشاط التجاري",
+    "user_fullName": "الاسم الكامل",
+    "user_email": "البريد الإلكتروني",
+    "user_password": "كلمة المرور",
+    "user_role": "الدور",
+    "business_name": "اسم النشاط التجاري",
+    "business_address": "العنوان",
+    "business_phone": "هاتف النشاط التجاري",
+    "business_openingHours": "ساعات العمل",
+    "fullName": "الاسم الكامل",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "newPassword": "كلمة المرور الجديدة",
+    "phone": "الهاتف",
+    "token": "الرابط",
+    "isActive": "حالة التفعيل",
+    "BusinessName": "اسم النشاط التجاري",
+    "Businessphone": "هاتف النشاط التجاري"
+  }
+}

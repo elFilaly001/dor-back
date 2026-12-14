@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { Observable } from 'rxjs';
 import { isTokenPayload } from '../utils/token-payload';
+import { translate } from '../../common/translate';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -21,7 +22,7 @@ export class AuthGuard implements CanActivate {
     const accessToken = request.cookies?.accessToken;
 
     if (!accessToken) {
-      throw new UnauthorizedException('Access token is missing');
+      throw new UnauthorizedException(translate('errors.UNAUTHORIZED'));
     }
 
     try {
@@ -36,7 +37,7 @@ export class AuthGuard implements CanActivate {
       request.user = payload;
       return true;
     } catch (error) {
-      throw new UnauthorizedException('Access token is invalid or expired');
+      throw new UnauthorizedException(translate('errors.SESSION_EXPIRED'));
     }
   }
 }

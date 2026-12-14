@@ -1,5 +1,5 @@
 {
-  "REGISTERED": "Compte créé avec succès.",
+  "REGISTERED": "Consultez vos emails pour confirmer votre adresse. Si cet email avait déjà un compte, nous lui avons envoyé un message.",
   "LOGGED_IN": "Connexion réussie.",
   "LOGGED_OUT": "Déconnexion réussie.",
   "TOKEN_REFRESHED": "Session renouvelée avec succès.",
@@ -7,5 +7,7 @@
   "PASSWORD_UPDATED": "Mot de passe mis à jour. Veuillez vous connecter.",
   "USER_CREATED_SUCCESSFULLY": "Utilisateur créé avec succès.",
   "USER_UPDATED_SUCCESSFULLY": "Employé mis à jour avec succès.",
-  "USER_DELETED_SUCCESSFULLY": "Employé supprimé avec succès."
+  "USER_DELETED_SUCCESSFULLY": "Employé supprimé avec succès.",
+  "EMAIL_VERIFIED": "Email confirmé. Vous pouvez maintenant vous connecter.",
+  "EMAIL_VERIFIED_PENDING": "Email confirmé. Nous vérifions votre établissement avant que vous puissiez vous connecter."
 }

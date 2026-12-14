@@ -1,7 +1,13 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { UserRole } from '../../generated/prisma/enums';
 import { ROLES_KEY } from '../decorators/roles.decorator';
+import { translate } from '../../common/translate';
 
 
 @Injectable()
@@ -15,7 +21,10 @@ export class RolesGuard implements CanActivate {
     );
     const { user } = context.switchToHttp().getRequest();
 
-    // No @Roles or no user means no access. Returning false gives a 403.
-    return allowed?.includes(user?.role) ?? false;
+    // No @Roles or no user means no access.
+    if (!allowed?.includes(user?.role)) {
+      throw new ForbiddenException(translate('errors.FORBIDDEN'));
+    }
+    return true;
   }
 }

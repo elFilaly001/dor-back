@@ -9,5 +9,15 @@
   "inviteTitle": "Choisissez votre mot de passe",
   "inviteBody": "Un compte a été créé pour vous. Choisissez votre propre mot de passe pour commencer. Ce lien expire dans 30 minutes. Passé ce délai, demandez à votre directeur de définir un nouveau mot de passe.",
   "inviteButton": "Choisir mon mot de passe",
-  "inviteTextPrefix": "Choisissez votre mot de passe :"
+  "inviteTextPrefix": "Choisissez votre mot de passe :",
+  "existsSubject": "Vous avez déjà un compte Dor",
+  "existsTitle": "Vous avez déjà un compte",
+  "existsBody": "Quelqu'un a essayé de s'inscrire avec cet email. Rien n'a changé. Si c'était vous, connectez-vous. Sinon, ignorez cet email.",
+  "existsButton": "Se connecter",
+  "existsTextPrefix": "Connectez-vous :",
+  "verifySubject": "Confirmez votre email",
+  "verifyTitle": "Confirmez votre email",
+  "verifyBody": "Confirmez votre adresse pour terminer la création de votre compte. Ce lien expire dans 24 heures. Si vous ne vous êtes pas inscrit, ignorez cet email.",
+  "verifyButton": "Confirmer mon email",
+  "verifyTextPrefix": "Confirmez votre email :"
 }

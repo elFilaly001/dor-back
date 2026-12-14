@@ -1,10 +1,13 @@
 import {
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { I18nContext, I18nService } from 'nestjs-i18n';
+import { AttemptLimiter } from '../auth/utils/attempt-limiter';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import {
@@ -29,6 +32,9 @@ const employeeOf = (businessId: string) =>
 
 @Injectable()
 export class DirectorsService {
+  // Each create sends a mail, so a business is limited whatever its address.
+  private readonly invites = new AttemptLimiter(10, 60 * 60 * 1000);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly i18n: I18nService,
@@ -59,6 +65,13 @@ export class DirectorsService {
   }
 
   async AddBusinessUser(businessId: string, data: AddBusinessUserDto) {
+    if (!this.invites.hit(businessId)) {
+      throw new HttpException(
+        this.error('TOO_MANY_REQUESTS'),
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const passwordHash = await argon2.hash(data.password);
 
     try {

@@ -1,7 +1,6 @@
 {
-  "INVALID_CREDENTIALS": "Invalid email or password.",
+  "INVALID_CREDENTIALS": "Invalid email or password. If you just registered, check your email to confirm your address.",
   "EMAIL_ALREADY_USED": "This email is already in use.",
-  "ACTIVE_SESSION": "A session is already active. Please log out first.",
   "SESSION_EXPIRED": "Invalid or expired session.",
   "RESET_LINK_INVALID": "Invalid or expired link.",
   "UNAUTHORIZED": "You must be logged in to continue.",
@@ -13,5 +12,7 @@
   "INTERNAL": "Something went wrong. Please try again later.",
   "USER_ALREADY_EXISTS": "User already exists.",
   "USER_NOT_FOUND": "User not found.",
-  "USER_CREATION_FAILED": "Failed to create user."
+  "USER_CREATION_FAILED": "Failed to create user.",
+  "BUSINESS_PENDING": "Your business is still under review. You can log in once it is approved.",
+  "VERIFICATION_LINK_INVALID": "This confirmation link is invalid, expired or already used. Try logging in: you will get a new link if one is needed."
 }

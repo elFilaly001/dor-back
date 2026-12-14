@@ -1,0 +1,32 @@
+{
+  "isDefined": "{field} : ce champ est obligatoire.",
+  "isObject": "{field} : un objet est attendu.",
+  "isString": "{field} : un texte est attendu.",
+  "isBoolean": "{field} : vrai ou faux est attendu.",
+  "isEmail": "{field} : adresse email invalide.",
+  "minLength": "{field} : au moins {limit} caractères.",
+  "maxLength": "{field} : au plus {limit} caractères.",
+  "whitelistValidation": "{field} : ce champ n'est pas autorisé.",
+  "invalid": "{field} : valeur invalide.",
+  "fields": {
+    "user": "Informations du compte",
+    "business": "Informations de l'établissement",
+    "user_fullName": "Nom complet",
+    "user_email": "Email",
+    "user_password": "Mot de passe",
+    "user_role": "Rôle",
+    "business_name": "Nom de l'établissement",
+    "business_address": "Adresse",
+    "business_phone": "Téléphone de l'établissement",
+    "business_openingHours": "Horaires d'ouverture",
+    "fullName": "Nom complet",
+    "email": "Email",
+    "password": "Mot de passe",
+    "newPassword": "Nouveau mot de passe",
+    "phone": "Téléphone",
+    "token": "Lien",
+    "isActive": "Statut actif",
+    "BusinessName": "Nom de l'établissement",
+    "Businessphone": "Téléphone de l'établissement"
+  }
+}

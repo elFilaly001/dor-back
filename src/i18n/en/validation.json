@@ -1,0 +1,32 @@
+{
+  "isDefined": "{field} is required.",
+  "isObject": "{field} must be an object.",
+  "isString": "{field} must be text.",
+  "isBoolean": "{field} must be true or false.",
+  "isEmail": "{field} must be a valid email address.",
+  "minLength": "{field} must be at least {limit} characters.",
+  "maxLength": "{field} must be at most {limit} characters.",
+  "whitelistValidation": "{field} is not allowed.",
+  "invalid": "{field} is not valid.",
+  "fields": {
+    "user": "Account details",
+    "business": "Business details",
+    "user_fullName": "Full name",
+    "user_email": "Email",
+    "user_password": "Password",
+    "user_role": "Role",
+    "business_name": "Business name",
+    "business_address": "Address",
+    "business_phone": "Business phone",
+    "business_openingHours": "Opening hours",
+    "fullName": "Full name",
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "New password",
+    "phone": "Phone",
+    "token": "Link",
+    "isActive": "Active status",
+    "BusinessName": "Business name",
+    "Businessphone": "Business phone"
+  }
+}

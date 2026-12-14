@@ -9,5 +9,15 @@
   "inviteTitle": "Choose your password",
   "inviteBody": "An account was created for you. Choose your own password to start. This link expires in 30 minutes. After that, ask your director to set a new password for you.",
   "inviteButton": "Choose my password",
-  "inviteTextPrefix": "Choose your password:"
+  "inviteTextPrefix": "Choose your password:",
+  "existsSubject": "You already have a Dor account",
+  "existsTitle": "You already have an account",
+  "existsBody": "Someone tried to register with this email. Nothing has changed. If it was you, log in instead. If not, you can ignore this email.",
+  "existsButton": "Log in",
+  "existsTextPrefix": "Log in:",
+  "verifySubject": "Confirm your email",
+  "verifyTitle": "Confirm your email",
+  "verifyBody": "Confirm your address to finish creating your business account. This link expires in 24 hours. If you did not register, ignore this email.",
+  "verifyButton": "Confirm my email",
+  "verifyTextPrefix": "Confirm your email:"
 }

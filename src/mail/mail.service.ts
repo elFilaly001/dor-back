@@ -64,10 +64,10 @@ export class MailService {
     });
   }
 
-  // An email with one button that opens the choose-a-password page.
+  // An email with one button that opens a page of the frontend.
   async sendTemplatedMail(
     to: string,
-    token: string,
+    path: string,
     content: {
       subject: string;
       title: string;
@@ -78,7 +78,7 @@ export class MailService {
       lang?: string;
     },
   ): Promise<void> {
-    const link = `${this.frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
+    const link = `${this.frontendUrl}${path}`;
 
     const safeTitle = this.escapeHtml(content.title);
     const safeMessage = this.escapeHtml(content.body).replace(/\n/g, '<br>');

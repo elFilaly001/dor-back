@@ -42,6 +42,7 @@ model Business {
   openingHours Json? // { "mon": ["09:00","17:00"], ... }
   timezone     String    @default("Africa/Casablanca") // decides what "today" means
   isActive     Boolean   @default(true)
+  approvedAt   DateTime? // null = waiting for a check, nobody can log in
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime?
@@ -55,6 +56,8 @@ model User {
   businessId   String    @db.Uuid
   fullName     String
   email        String    @unique
+  emailKey        String?   @unique 
+  emailVerifiedAt DateTime? 
   passwordHash String
   role         UserRole
   phone        String?
@@ -73,13 +76,18 @@ model User {
 
 model RefreshToken {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String   @unique @db.Uuid
+  userId    String   @db.Uuid
   tokenHash String
+  // The token just replaced, still accepted for a few seconds (two tabs).
+  previousTokenHash String?
+  rotatedAt         DateTime?
+  lastUsedAt        DateTime @default(now()) // the oldest is signed out at the cap
   expiresAt DateTime
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@index([expiresAt]) // for the cleanup job
 }
 

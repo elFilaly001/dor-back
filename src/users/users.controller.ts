@@ -15,11 +15,14 @@ import { AuthService } from '../auth/auth.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RegisterUserAndBusinessDto } from './DTO/Register.dto';
 import { LoginUserDto } from './DTO/Login.dto';
+import { VerifyEmailDto } from './DTO/VerifyEmail.dto';
 import {
   RequestForgotPasswordDto,
   ResetPasswordDto,
 } from './DTO/ForgotPassword.dto';
+import { translate } from '../common/translate';
 import { RegisterInterceptor } from './interceptors/register/register.interceptor';
+import { ForgetPasswordInterceptor } from './interceptors/forget-password/forget-password.interceptor';
 
 @Controller('Auth')
 export class UsersController {
@@ -35,14 +38,21 @@ export class UsersController {
     return this.usersService.RegisterUser(dto);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 15 * 60 * 1000 } }) // 5 per 15 minutes
+  @Post('verify-email')
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.usersService.verifyEmail(dto.token);
+  }
+
   @Throttle({ default: { limit: 5, ttl: 60 * 1000 } }) // 5 per minute
   @Post('Login')
   async loginUser(
     @Body() dto: LoginUserDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
     const { accessToken, refreshToken, ...responseBody } =
-      await this.usersService.loginUser(dto);
+      await this.usersService.loginUser(dto, request.ip ?? '');
 
     this.authService.setAuthCookies(response, accessToken, refreshToken);
     return responseBody;
@@ -56,22 +66,32 @@ export class UsersController {
     const refreshToken = request.cookies?.refreshToken;
 
     if (!refreshToken) {
-      throw new UnauthorizedException('Invalid or expired session');
+      throw new UnauthorizedException(translate('errors.SESSION_EXPIRED'));
     }
 
-    let payload: { sub: string };
+    let payload: { sub: string; sid: string };
     try {
       payload = this.authService.verifyRefreshToken(refreshToken);
     } catch {
-      throw new UnauthorizedException('Invalid or expired session');
+      throw new UnauthorizedException(translate('errors.SESSION_EXPIRED'));
     }
 
     const result = await this.usersService.refreshToken(
       payload.sub,
+      payload.sid,
       refreshToken,
     );
 
-    await this.authService.SetAccessTokenCookie(response, result.accessToken);
+    if ('refreshToken' in result) {
+      this.authService.setAuthCookies(
+        response,
+        result.accessToken,
+        result.refreshToken,
+        result.refreshMaxAge,
+      );
+    } else {
+      this.authService.SetAccessTokenCookie(response, result.accessToken);
+    }
 
     return { message: result.message };
   }
@@ -85,16 +105,24 @@ export class UsersController {
     const userId = (request as Request & { user?: { sub?: string } }).user?.sub;
 
     if (!userId) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException(translate('errors.UNAUTHORIZED'));
     }
 
-    await this.usersService.logoutUser(userId);
-    const message = this.authService.clearAuthCookies(response);
-    return { message };
+    let sid: string | undefined;
+    try {
+      sid = this.authService.verifyRefreshToken(request.cookies?.refreshToken).sid;
+    } catch {
+      // No usable refresh token: that session can no longer be refreshed anyway.
+    }
+
+    const result = await this.usersService.logoutUser(userId, sid);
+    this.authService.clearAuthCookies(response);
+    return result;
   }
 
   @Throttle({ default: { limit: 3, ttl: 60 * 60 * 1000 } }) // 3 per hour
   @Post('forgot-password')
+  @UseInterceptors(ForgetPasswordInterceptor)
   forgotPassword(@Body() dto: RequestForgotPasswordDto) {
     return this.usersService.SendforgotPassword(dto);
   }
@@ -111,7 +139,7 @@ export class UsersController {
     const userId = (request as Request & { user?: { sub?: string } }).user?.sub;
 
     if (!userId) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException(translate('errors.UNAUTHORIZED'));
     }
 
     return await this.usersService.profile(userId);

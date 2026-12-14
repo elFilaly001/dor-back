@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -15,6 +16,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import type { TokenPayload } from '../auth/utils/token-payload';
+import { translate } from '../common/translate';
 import { DirectorsService } from './directors.service';
 import {
   AddBusinessUserDto,
@@ -22,6 +24,11 @@ import {
 } from './DTO/BusinessUsers.dto';
 
 type AuthRequest = { user: TokenPayload };
+
+const uuid = new ParseUUIDPipe({
+  exceptionFactory: () =>
+    new BadRequestException(translate('errors.VALIDATION_ERROR')),
+});
 
 @Controller('directors')
 @UseGuards(AuthGuard, RolesGuard)
@@ -46,7 +53,7 @@ export class DirectorsController {
   @Get('/employees/:id')
   findOne(
     @Req() { user }: AuthRequest,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', uuid) id: string,
   ) {
     return this.directorsService.getBusinessUser(user.businessId, id);
   }
@@ -54,7 +61,7 @@ export class DirectorsController {
   @Patch('/employees/:id')
   update(
     @Req() { user }: AuthRequest,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', uuid) id: string,
     @Body() dto: UpdateBusinessUserDto,
   ) {
     return this.directorsService.updateBusinessUser(user.businessId, id, dto);
@@ -63,7 +70,7 @@ export class DirectorsController {
   @Delete('/employees/:id')
   remove(
     @Req() { user }: AuthRequest,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', uuid) id: string,
   ) {
     return this.directorsService.deleteBusinessUser(user.businessId, id);
   }

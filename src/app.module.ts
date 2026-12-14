@@ -13,15 +13,14 @@ import { I18nModule, AcceptLanguageResolver, QueryResolver } from 'nestjs-i18n';
 import { DirectorsModule } from './directors/directors.module';
 import { EmployeesModule } from './employees/employees.module';
 import * as path from 'path';
+import { translate } from './common/translate';
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60_000,
-        limit: 5,
-      },
-    ]),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 5 }],
+      errorMessage: () => translate('errors.TOO_MANY_REQUESTS'),
+    }),
     JwtModule.register({
       global: true,
       secret: process.env.JWT_SECRET,

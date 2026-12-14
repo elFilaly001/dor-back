@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import type { Response } from 'express';
 import type { TokenPayload } from './utils/token-payload';
@@ -14,14 +15,22 @@ export class AuthService {
     });
   }
 
-  createRefreshToken(payload: TokenPayload): string {
-    return this.jwtService.sign(payload, {
+  // sid names the session row. The random jwtid keeps two tokens signed in the
+  // same second different, so a replaced one really stops matching.
+  createRefreshToken(payload: TokenPayload, sid: string, expiresInSeconds: number): string {
+    return this.jwtService.sign({ ...payload, sid }, {
       secret: process.env.REFRESH_JWT_SECRET,
-      expiresIn: '7d',
+      expiresIn: expiresInSeconds,
+      jwtid: randomUUID(),
     });
   }
 
-  setAuthCookies(response: Response, accessToken: string, refreshToken: string): void {
+  setAuthCookies(
+    response: Response,
+    accessToken: string,
+    refreshToken: string,
+    refreshMaxAge = 7 * 24 * 60 * 60 * 1000,
+  ): void {
     const base = {
       httpOnly: true,
       secure: process.env.APP_FAZE === 'PROD',
@@ -37,7 +46,7 @@ export class AuthService {
     response.cookie('refreshToken', refreshToken, {
       ...base,
       path: '/',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: refreshMaxAge,
     });
   }
 
@@ -66,7 +75,25 @@ export class AuthService {
 
   }
 
-  verifyRefreshToken(refreshToken: string) {
+  // Signed with its own key, so it can never be used as an access token.
+  private emailSecret(): string {
+    const secret = process.env.ACCESS_JWT_SECRET;
+    if (!secret) throw new Error('ACCESS_JWT_SECRET is missing');
+    return `${secret}:verify-email`;
+  }
+
+  createEmailToken(userId: string, email: string): string {
+    return this.jwtService.sign(
+      { sub: userId, email },
+      { secret: this.emailSecret(), expiresIn: '24h' },
+    );
+  }
+
+  verifyEmailToken(token: string): { sub: string; email: string } {
+    return this.jwtService.verify(token, { secret: this.emailSecret() });
+  }
+
+  verifyRefreshToken(refreshToken: string): { sub: string; sid: string } {
     return this.jwtService.verify(refreshToken, {
       secret: process.env.REFRESH_JWT_SECRET,
     });
