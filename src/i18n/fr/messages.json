@@ -9,5 +9,8 @@
   "USER_UPDATED_SUCCESSFULLY": "Employé mis à jour avec succès.",
   "USER_DELETED_SUCCESSFULLY": "Employé supprimé avec succès.",
   "EMAIL_VERIFIED": "Email confirmé. Vous pouvez maintenant vous connecter.",
-  "EMAIL_VERIFIED_PENDING": "Email confirmé. Nous vérifions votre établissement avant que vous puissiez vous connecter."
+  "EMAIL_VERIFIED_PENDING": "Email confirmé. Nous vérifions votre établissement avant que vous puissiez vous connecter.",
+  "QUEUE_PAUSED": "File mise en pause.",
+  "QUEUE_RESUMED": "File reprise.",
+  "QUEUE_CREATED_SUCCESSFULLY": "File créée avec succès."
 }

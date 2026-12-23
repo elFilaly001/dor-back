@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
-import { ACCESS_TTL_MS } from '../auth.constants';
+import { ACCESS_TTL_MS, EMAIL_TOKEN_TTL_MS } from '../auth.constants';
 import { isTokenPayload, type TokenPayload } from '../utils/token-payload';
 
 // Signs and reads every JWT. No other file needs to know which key does what.
@@ -16,7 +16,7 @@ export class TokenService {
     });
   }
 
-  // sid names the session row. The random jwtid keeps two tokens signed in the
+  // The random jwtid keeps two tokens signed in the
   // same second different, so a replaced one really stops matching.
   // Throws when the signature or expiry is wrong, or a field is missing.
   verifyAccessToken(accessToken: string): TokenPayload {
@@ -27,19 +27,12 @@ export class TokenService {
     return payload;
   }
 
-  createRefreshToken(
-    payload: TokenPayload,
-    sid: string,
-    expiresInSeconds: number,
-  ): string {
-    return this.jwtService.sign(
-      { ...payload, sid },
-      {
-        secret: process.env.REFRESH_JWT_SECRET,
-        expiresIn: expiresInSeconds,
-        jwtid: randomUUID(),
-      },
-    );
+  createRefreshToken(payload: TokenPayload, expiresInSeconds: number): string {
+    return this.jwtService.sign(payload, {
+      secret: process.env.REFRESH_JWT_SECRET,
+      expiresIn: expiresInSeconds,
+      jwtid: randomUUID(),
+    });
   }
 
   verifyRefreshToken(refreshToken: string): { sub: string; sid: string } {
@@ -51,7 +44,7 @@ export class TokenService {
   createEmailToken(userId: string, email: string): string {
     return this.jwtService.sign(
       { sub: userId, email },
-      { secret: this.emailSecret(), expiresIn: '24h' },
+      { secret: this.emailSecret(), expiresIn: EMAIL_TOKEN_TTL_MS / 1000 },
     );
   }
 

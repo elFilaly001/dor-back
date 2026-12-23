@@ -8,6 +8,7 @@ import {
 import * as argon2 from 'argon2';
 import { translate } from '../../common/translate';
 import { PrismaService } from '../../prisma/services/prisma.service';
+import { ConnectionService } from '../../realtime/services/connection.service';
 import { SESSION_TTL_MS } from '../auth.constants';
 import { LoginUserDto } from '../DTO/Login.dto';
 import { EmailVerificationService } from './email-verification.service';
@@ -34,16 +35,21 @@ export class SessionService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly verification: EmailVerificationService,
+    private readonly connections: ConnectionService,
   ) {}
 
   async login(dto: LoginUserDto, ip: string) {
     const user = await this.checkCredentials(dto, ip);
-    const payload = toTokenPayload(user);
+    // Both tokens name their session, so the id is needed before the row exists.
+    const [{ id: sid }] = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT gen_random_uuid() AS id`;
+    const payload = toTokenPayload(user, sid);
+    const refreshToken = await this.openSession(payload);
 
     return {
       message: translate('messages.LOGGED_IN'),
       accessToken: this.tokens.createAccessToken(payload),
-      refreshToken: await this.openSession(payload),
+      refreshToken,
       user: {
         id: user.id,
         fullName: user.fullName,
@@ -99,14 +105,9 @@ export class SessionService {
 
   // Creates the session row and returns its refresh token.
   private async openSession(payload: TokenPayload): Promise<string> {
-    const userId = payload.sub;
-
-    // The token names its session, so the id is needed before the row exists.
-    const [{ id: sid }] = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT gen_random_uuid() AS id`;
+    const { sub: userId, sid } = payload;
     const refreshToken = this.tokens.createRefreshToken(
       payload,
-      sid,
       SESSION_TTL_MS / 1000,
     );
 
@@ -114,7 +115,7 @@ export class SessionService {
     const tokenHash = await argon2.hash(refreshToken);
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
-    await this.prisma.$transaction(async (tx) => {
+    const evicted = await this.prisma.$transaction(async (tx) => {
       // Logins of the same user wait here, so two cannot both pass the cap.
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
 
@@ -138,7 +139,9 @@ export class SessionService {
       await tx.refreshToken.create({
         data: { id: sid, userId, tokenHash, expiresAt },
       });
+      return extra;
     });
+    for (const { id } of evicted) this.connections.disconnectSession(id);
 
     return refreshToken;
   }
@@ -163,7 +166,7 @@ export class SessionService {
     const matches = (hash: string) =>
       argon2.verify(hash, refreshToken).catch(() => false);
 
-    const payload = toTokenPayload(user);
+    const payload = toTokenPayload(user, sid);
     const result = () => ({
       message: translate('messages.TOKEN_REFRESHED'),
       accessToken: this.tokens.createAccessToken(payload),
@@ -181,6 +184,7 @@ export class SessionService {
 
       // An old token came back: someone kept a copy, so end this session.
       await this.prisma.refreshToken.deleteMany({ where: { id: sid } });
+      this.connections.disconnectSession(sid);
       throw invalid();
     }
 
@@ -188,7 +192,6 @@ export class SessionService {
     const refreshMaxAge = session.expiresAt.getTime() - Date.now();
     const nextToken = this.tokens.createRefreshToken(
       payload,
-      sid,
       Math.ceil(refreshMaxAge / 1000),
     );
 
@@ -208,10 +211,9 @@ export class SessionService {
   }
 
   // Ends this device's session only.
-  async logout(userId: string, sid?: string) {
-    if (sid) {
-      await this.prisma.refreshToken.deleteMany({ where: { id: sid, userId } });
-    }
+  async logout(userId: string, sid: string) {
+    await this.prisma.refreshToken.deleteMany({ where: { id: sid, userId } });
+    this.connections.disconnectSession(sid);
     return { message: translate('messages.LOGGED_OUT') };
   }
 

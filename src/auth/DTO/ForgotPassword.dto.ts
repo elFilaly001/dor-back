@@ -8,10 +8,12 @@ export class RequestForgotPasswordDto {
 
   @Transform(({ value }) => normalizePhone(value))
   @IsString()
+  @MaxLength(30)
   Businessphone: string;
 
   @Transform(({ value }) => normalizeName(value))
   @IsString()
+  @MaxLength(100)
   BusinessName: string;
 }
 

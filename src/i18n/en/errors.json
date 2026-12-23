@@ -14,5 +14,8 @@
   "USER_NOT_FOUND": "User not found.",
   "USER_CREATION_FAILED": "Failed to create user.",
   "BUSINESS_PENDING": "Your business is still under review. You can log in once it is approved.",
-  "VERIFICATION_LINK_INVALID": "This confirmation link is invalid, expired or already used. Try logging in: you will get a new link if one is needed."
+  "VERIFICATION_PASSWORD_INVALID": "Incorrect password.",
+  "VERIFICATION_LINK_INVALID": "This confirmation link is invalid, expired or already used. Try logging in: you will get a new link if one is needed.",
+  "QUEUE_CLOSED": "This queue is closed.",
+  "QUEUE_NOT_FOUND": "Queue not found."
 }

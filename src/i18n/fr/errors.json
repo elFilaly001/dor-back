@@ -14,5 +14,8 @@
   "USER_NOT_FOUND": "Utilisateur introuvable.",
   "USER_CREATION_FAILED": "Échec de la création de l'utilisateur.",
   "BUSINESS_PENDING": "Votre établissement est en cours de vérification. Vous pourrez vous connecter après son approbation.",
-  "VERIFICATION_LINK_INVALID": "Ce lien de confirmation est invalide, expiré ou déjà utilisé. Essayez de vous connecter : un nouveau lien vous sera envoyé si nécessaire."
+  "VERIFICATION_PASSWORD_INVALID": "Mot de passe incorrect.",
+  "VERIFICATION_LINK_INVALID": "Ce lien de confirmation est invalide, expiré ou déjà utilisé. Essayez de vous connecter : un nouveau lien vous sera envoyé si nécessaire.",
+  "QUEUE_CLOSED": "Cette file est fermée.",
+  "QUEUE_NOT_FOUND": "File introuvable."
 }

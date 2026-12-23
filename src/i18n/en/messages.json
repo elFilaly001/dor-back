@@ -9,5 +9,8 @@
   "USER_UPDATED_SUCCESSFULLY": "Employee updated successfully.",
   "USER_DELETED_SUCCESSFULLY": "Employee deleted successfully.",
   "EMAIL_VERIFIED": "Email confirmed. You can now log in.",
-  "EMAIL_VERIFIED_PENDING": "Email confirmed. We are reviewing your business before you can log in."
+  "EMAIL_VERIFIED_PENDING": "Email confirmed. We are reviewing your business before you can log in.",
+  "QUEUE_PAUSED": "Queue paused.",
+  "QUEUE_RESUMED": "Queue resumed.",
+  "QUEUE_CREATED_SUCCESSFULLY": "Queue created successfully."
 }

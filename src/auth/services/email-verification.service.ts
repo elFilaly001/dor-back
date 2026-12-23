@@ -1,4 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import * as argon2 from 'argon2';
 import { translate } from '../../common/translate';
 import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/services/prisma.service';
@@ -29,7 +30,7 @@ export class EmailVerificationService {
     );
   }
 
-  async verify(token: string) {
+  async verify(token: string, password: string) {
     const invalid = () =>
       new UnauthorizedException(translate('errors.VERIFICATION_LINK_INVALID'));
 
@@ -50,9 +51,17 @@ export class EmailVerificationService {
         isActive: true,
         deletedAt: null,
       },
-      select: { id: true, email: true, businessId: true },
+      select: { id: true, email: true, businessId: true, passwordHash: true },
     });
     if (!user) throw invalid();
+
+    // The mailbox owner must also know the password, or someone could register
+    // with their email and have them confirm an account they do not control.
+    if (!(await argon2.verify(user.passwordHash, password))) {
+      throw new UnauthorizedException(
+        translate('errors.VERIFICATION_PASSWORD_INVALID'),
+      );
+    }
 
     await this.prisma.$transaction((tx) => this.confirm(tx, user));
 

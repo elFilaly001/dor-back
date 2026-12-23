@@ -6,17 +6,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { randomBytes } from 'node:crypto';
 import { PasswordService } from '../../auth/services/password.service';
 import { AttemptLimiter } from '../../auth/utils/attempt-limiter';
 import { normalizeEmail } from '../../auth/utils/normalize';
 import { translate } from '../../common/translate';
 import { PrismaService } from '../../prisma/services/prisma.service';
+import { ConnectionService } from '../../realtime/services/connection.service';
 import {
   AddBusinessUserDto,
   UpdateBusinessUserDto,
 } from '../DTO/BusinessUsers.dto';
+import { CreateQueueDto } from '../DTO/queue.dto';
 
-// What the API returns about an employee. Never the password hash.
 const EMPLOYEE_FIELDS = {
   id: true,
   fullName: true,
@@ -36,9 +38,14 @@ export class DirectorsService {
   // Each create sends a mail, so a business is limited whatever its address.
   private readonly invites = new AttemptLimiter(10, 60 * 60 * 1000);
 
+  // A changed address that is taken answers 409, which tells that it has an
+  // account, so changes are limited like creates.
+  private readonly emailChanges = new AttemptLimiter(10, 60 * 60 * 1000);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordService,
+    private readonly connections: ConnectionService,
   ) {}
 
   // Turns Prisma errors into HTTP errors.
@@ -52,13 +59,17 @@ export class DirectorsService {
     return error;
   }
 
-  async addBusinessUser(businessId: string, data: AddBusinessUserDto) {
-    if (!this.invites.hit(businessId)) {
+  private assertAllowed(limiter: AttemptLimiter, key: string): void {
+    if (!limiter.hit(key)) {
       throw new HttpException(
         translate('errors.TOO_MANY_REQUESTS'),
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+  }
+
+  async addBusinessUser(businessId: string, data: AddBusinessUserDto) {
+    this.assertAllowed(this.invites, businessId);
 
     const passwordHash = await argon2.hash(data.password);
 
@@ -91,7 +102,7 @@ export class DirectorsService {
       select: EMPLOYEE_FIELDS,
       orderBy: { createdAt: 'asc' },
     });
-  }
+  }  
 
   async getBusinessUser(businessId: string, id: string) {
     const user = await this.prisma.user.findFirst({
@@ -109,6 +120,15 @@ export class DirectorsService {
     id: string,
     data: UpdateBusinessUserDto,
   ) {
+    if (data.email) {
+      // Looked up in this business first, so another one's id is a 404. The
+      // form may send the address back unchanged: that does not count.
+      const { email } = await this.getBusinessUser(businessId, id);
+      if (normalizeEmail(data.email) !== normalizeEmail(email)) {
+        this.assertAllowed(this.emailChanges, businessId);
+      }
+    }
+
     const passwordHash = data.password
       ? await argon2.hash(data.password)
       : undefined;
@@ -141,6 +161,11 @@ export class DirectorsService {
         return updated;
       });
 
+      // After the commit, so the ended sessions cannot reconnect.
+      if (passwordHash || data.isActive === false) {
+        this.connections.disconnectUser(id);
+      }
+
       return { message: translate('messages.USER_UPDATED_SUCCESSFULLY'), user };
     } catch (error) {
       throw this.toHttpError(error);
@@ -158,10 +183,80 @@ export class DirectorsService {
         await tx.refreshToken.deleteMany({ where: { userId: id } });
         await tx.passwordResetToken.deleteMany({ where: { userId: id } });
       });
+      this.connections.disconnectUser(id);
 
       return { message: translate('messages.USER_DELETED_SUCCESSFULLY') };
     } catch (error) {
       throw this.toHttpError(error);
     }
+  }
+
+  // A queue is permanent: created once, then reused every day (QueueDay).
+  // Its prefix is the business prefix + the machine number (AC1, AC2, ...),
+  // unique per business, and never changes.
+  async createQueue(businessId: string, dto: CreateQueueDto) {
+    const business = await this.prisma.business.findFirst({
+      where: { id: businessId, deletedAt: null },
+      select: { prefix: true },
+    });
+    if (!business) throw new NotFoundException(translate('errors.BAD_REQUEST'));
+
+    // Two creates at once can pick the same number. The unique index
+    // (businessId, prefix) rejects the second one (P2002): pick again.
+    // Soft-deleted queues keep their number, so they are counted too.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const used = await this.prisma.queue.findMany({
+        where: { businessId },
+        select: { prefix: true },
+      });
+      const taken = new Set(used.map((q) => q.prefix));
+      let n = 1;
+      while (taken.has(`${business.prefix}${n}`)) n++;
+
+      try {
+        // The slug goes in the printed QR code: random, short, never reused.
+        const queue = await this.prisma.queue.create({
+          data: {
+            businessId,
+            name: dto.name,
+            prefix: `${business.prefix}${n}`,
+            slug: randomBytes(6).toString('base64url'),
+          },
+        });
+        return {
+          message: translate('messages.QUEUE_CREATED_SUCCESSFULLY'),
+          queue,
+        };
+      } catch (error: any) {
+        if (error?.code !== 'P2002') throw error;
+      }
+    }
+    throw new ConflictException(translate('errors.BAD_REQUEST'));
+  }
+
+  // OPEN -> PAUSED, PAUSED -> OPEN, CLOSED -> error.
+  async toggleQueue(businessId: string, id: string) {
+    const queue = await this.prisma.queue.findFirst({
+      where: { id, businessId, deletedAt: null },
+    });
+    if (!queue) {
+      throw new NotFoundException(translate('errors.QUEUE_NOT_FOUND'));
+    }
+    if (queue.status === 'CLOSED') {
+      throw new ConflictException(translate('errors.QUEUE_CLOSED'));
+    }
+
+    const pausing = queue.status === 'OPEN';
+    const updated = await this.prisma.queue.update({
+      where: { id: queue.id },
+      data: { status: pausing ? 'PAUSED' : 'OPEN' },
+    });
+
+    return {
+      message: translate(
+        pausing ? 'messages.QUEUE_PAUSED' : 'messages.QUEUE_RESUMED',
+      ),
+      queue: updated,
+    };
   }
 }

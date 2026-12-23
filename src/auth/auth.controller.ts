@@ -50,7 +50,7 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 15 * 60 * 1000 } }) // 5 per 15 minutes
   @Post('verify-email')
   verifyEmail(@Body() dto: VerifyEmailDto) {
-    return this.verification.verify(dto.token);
+    return this.verification.verify(dto.token, dto.password);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60 * 1000 } }) // 5 per minute
@@ -106,10 +106,8 @@ export class AuthController {
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
-    // Without a usable refresh token, that session cannot be refreshed anyway.
-    const sid = this.readRefreshToken(request.cookies?.refreshToken)?.sid;
-
-    const result = await this.sessions.logout(request.user.sub, sid);
+    const { sub, sid } = request.user;
+    const result = await this.sessions.logout(sub, sid);
     clearAuthCookies(response);
     return result;
   }

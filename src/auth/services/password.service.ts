@@ -3,6 +3,7 @@ import * as argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
 import { translate } from '../../common/translate';
 import { PrismaService } from '../../prisma/services/prisma.service';
+import { ConnectionService } from '../../realtime/services/connection.service';
 import { AccountMailService } from './account-mail.service';
 import {
   RequestForgotPasswordDto,
@@ -28,6 +29,7 @@ export class PasswordService {
     private readonly prisma: PrismaService,
     private readonly verification: EmailVerificationService,
     private readonly mails: AccountMailService,
+    private readonly connections: ConnectionService,
   ) {}
 
   async forgot(data: RequestForgotPasswordDto) {
@@ -130,6 +132,7 @@ export class PasswordService {
       // Close every session of this user.
       await tx.refreshToken.deleteMany({ where: { userId: row.userId } });
     });
+    this.connections.disconnectUser(row.userId);
 
     return { message: translate('messages.PASSWORD_UPDATED') };
   }

@@ -37,6 +37,7 @@ enum TicketStatus {
 model Business {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name         String
+  prefix       String    @db.VarChar(2) // from the name at registration, never changes
   address      String
   phone        String?
   openingHours Json? // { "mon": ["09:00","17:00"], ... }
@@ -98,7 +99,7 @@ model Queue {
   id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId    String      @db.Uuid
   name          String
-  prefix        String      @db.Char(1) 
+  prefix        String      @db.VarChar(8) // business prefix + machine number: AC1
   slug          String      @unique 
   status        QueueStatus @default(OPEN)
   dailyCapacity Int? 

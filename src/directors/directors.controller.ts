@@ -22,6 +22,7 @@ import {
   AddBusinessUserDto,
   UpdateBusinessUserDto,
 } from './DTO/BusinessUsers.dto';
+import { CreateQueueDto } from './DTO/queue.dto';
 
 const uuid = new ParseUUIDPipe({
   exceptionFactory: () =>
@@ -65,5 +66,15 @@ export class DirectorsController {
   @Delete('/employees/:id')
   remove(@Req() { user }: AuthRequest, @Param('id', uuid) id: string) {
     return this.directorsService.deleteBusinessUser(user.businessId, id);
+  }
+
+  @Post('/queues')
+  createQueue(@Req() { user }: AuthRequest, @Body() dto: CreateQueueDto) {
+    return this.directorsService.createQueue(user.businessId, dto);
+  }
+
+  @Patch('/queues/:id/toggle')
+  toggleQueue(@Req() { user }: AuthRequest, @Param('id', uuid) id: string) {
+    return this.directorsService.toggleQueue(user.businessId, id);
   }
 }

@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { I18nModule, AcceptLanguageResolver, QueryResolver } from 'nestjs-i18n';
 import { DirectorsModule } from './directors/directors.module';
+import { RealtimeModule } from './realtime/realtime.module';
 import * as path from 'path';
 import { translate } from './common/translate';
 
@@ -32,6 +33,7 @@ import { translate } from './common/translate';
     AuthModule,
     MailModule,
     DirectorsModule,
+    RealtimeModule,
   ],
   controllers: [AppController],
   providers: [

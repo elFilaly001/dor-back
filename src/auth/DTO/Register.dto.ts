@@ -9,6 +9,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { normalizeName, normalizePhone } from '../utils/normalize';
+import { IsOpeningHours, type OpeningHours } from '../utils/opening-hours';
 
 export class RegisterUserDto {
   @IsString()
@@ -24,17 +25,6 @@ export class RegisterUserDto {
   @MaxLength(128)
   password: string;
 }
-
-export type OpeningDay =
-  | 'monday'
-  | 'tuesday'
-  | 'wednesday'
-  | 'thursday'
-  | 'friday'
-  | 'saturday'
-  | 'sunday';
-
-export type OpeningHours = Record<OpeningDay, string[]>;
 
 export class RegisterBusinessDto {
   @Transform(({ value }) => normalizeName(value))
@@ -54,7 +44,7 @@ export class RegisterBusinessDto {
   @MaxLength(30)
   phone: string;
 
-  @IsObject()
+  @IsOpeningHours()
   openingHours: OpeningHours;
 }
 
